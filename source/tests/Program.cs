@@ -97,6 +97,8 @@ Check(Math.Abs(DialogueCameraLayout.FocusViewportX(0, 1920, 1309, 12) * 1920 - 6
 Check(Math.Abs(DialogueCameraLayout.FocusViewportX(0, 1920, 1920, 12) - .5f) < .001f, "Visual speaker bias does not shift an unobstructed viewport");
 Console.WriteLine("6 dialogue camera framing checks passed.");
 
+ChoiceHoverTests.Run();
+
 class Actor { }
 class PartyBase { protected string Inherited(Actor actor) { return "base"; } }
 class PartyOverloads : PartyBase

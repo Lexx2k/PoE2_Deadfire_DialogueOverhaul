@@ -71,6 +71,8 @@ namespace Deadfire.DialogOverhaul
         private readonly List<Action> actions = new List<Action>();
         private readonly List<Button> buttons = new List<Button>();
         private readonly List<bool> choicesAvailable = new List<bool>();
+        private readonly List<ChoiceHover> choiceHighlights = new List<ChoiceHover>();
+        private int controllerChoice = -1;
         private readonly Dictionary<Component, float> hiddenWidgets = new Dictionary<Component, float>();
         private readonly Dictionary<Collider, bool> hiddenColliders = new Dictionary<Collider, bool>();
         private readonly Dictionary<Collider2D, bool> hiddenColliders2D = new Dictionary<Collider2D, bool>();
@@ -167,7 +169,7 @@ namespace Deadfire.DialogOverhaul
                 var buildTime = System.Diagnostics.Stopwatch.StartNew(); Build();
                 Debug.Log("[DeadfireDialog] First overlay construction: " + buildTime.ElapsedMilliseconds + "ms.");
             }
-            ClearChildren(content); entries.Clear(); actions.Clear(); buttons.Clear(); choicesAvailable.Clear(); options = null;
+            ClearChildren(content); entries.Clear(); actions.Clear(); buttons.Clear(); choicesAvailable.Clear(); choiceHighlights.Clear(); controllerChoice = -1; options = null;
             portrait.texture = null; portrait.enabled = false; portraitName.text = "";
             portraitFrameRect.gameObject.SetActive(false);
             canvas.gameObject.SetActive(true); dirty = follow = true;
@@ -313,7 +315,7 @@ namespace Deadfire.DialogOverhaul
             // A selected option is now transcript text, not a live choice. Do
             // not measure the old list alongside the new YOU/NPC entries.
             if (options != null) { options.gameObject.SetActive(false); Destroy(options.gameObject); options = null; }
-            buttons.Clear(); actions.Clear(); optionsKey = null;
+            buttons.Clear(); actions.Clear(); choicesAvailable.Clear(); choiceHighlights.Clear(); controllerChoice = -1; optionsKey = null;
             optionClip = optionRows = null; optionsPendingReveal = optionsRevealing = false;
             waitingForNextPassage = true; replyCommittedFrame = Time.frameCount;
             dirty = follow = true;
@@ -594,7 +596,7 @@ namespace Deadfire.DialogOverhaul
             foreach (Component c in responses.GetComponentsInChildren<Component>(false))
                 if (c != null && c.GetType().Name == "UIConversationResponse")
                 {
-                    Component label = Read(c, "Label") as Component; string raw = Str(Read(label, "text"));
+                    Component label = Read(c, "Label") as Component; string raw = Formatting.OptionText(Str(Read(label, "text")), Convert.ToInt32(Read(c, "Index")));
                     if (String.IsNullOrEmpty(raw)) continue; native.Add(c); key += c.GetInstanceID() + ":" + raw + ":" + ChoiceAvailable(c) + ":" + ChoiceDisabledColor(c) + "\n";
                 }
             native.Sort(delegate(Component a, Component b) { return Convert.ToInt32(Read(a, "Index")).CompareTo(Convert.ToInt32(Read(b, "Index"))); });
@@ -610,20 +612,20 @@ namespace Deadfire.DialogOverhaul
             optionInteraction = optionRows.gameObject.AddComponent<CanvasGroup>(); optionInteraction.interactable = false; optionInteraction.blocksRaycasts = false;
             optionsPendingReveal = true; optionsRevealing = false; optionRevealTime = 0;
             Place(optionClip, 0, 0, Mathf.Max(200, scroll.viewport.rect.width), 0);
-            buttons.Clear(); actions.Clear(); choicesAvailable.Clear();
+            buttons.Clear(); actions.Clear(); choicesAvailable.Clear(); choiceHighlights.Clear(); controllerChoice = -1;
             foreach (Component c in native)
             {
                 Component captured = c;
                 responseTemplate = Read(c, "Label") as Component;
-                string text = Str(Read(Read(c, "Label"), "text"));
+                string text = Formatting.OptionText(Str(Read(Read(c, "Label"), "text")), Convert.ToInt32(Read(c, "Index")));
                 bool read = false; object node = Read(c, "Node"); if (node != null) read = System.Object.Equals(Call(c, "MarkedAsRead", node), true);
                 bool available = ChoiceAvailable(c);
-                AddChoice(Formatting.Option(text, read, available, ChoiceDisabledColor(c)), delegate { if (captured != null && captured.gameObject.activeInHierarchy && ChoiceAvailable(captured)) Call(captured, "SelectResponse"); }, available);
+                AddChoice(Formatting.Option(text, read, available, ChoiceDisabledColor(c)), delegate { if (captured != null && captured.gameObject.activeInHierarchy && ChoiceAvailable(captured)) Call(captured, "SelectResponse"); }, available, captured);
             }
             if (showContinue && native.Count == 0)
             {
                 string text = Str(Read(Read(cont, "TextLabel"), "text"));
-                AddChoice(String.IsNullOrEmpty(text) ? "CONTINUE" : text.ToUpperInvariant(), delegate { Call(responses, "OnContinueButton", cont.gameObject); });
+                AddChoice(String.IsNullOrEmpty(text) ? "CONTINUE" : text.ToUpperInvariant(), delegate { Call(responses, "OnContinueButton", cont.gameObject); }, true, cont);
             }
             options.SetAsLastSibling(); dirty = true; follow = true;
         }
@@ -637,7 +639,7 @@ namespace Deadfire.DialogOverhaul
             object color = Read(Read(response, "m_imageButton"), "OverrideDisabledColor");
             return color is Color ? "#" + ColorUtility.ToHtmlStringRGB((Color)color) : null;
         }
-        private void AddChoice(string value, Action action, bool available = true)
+        private void AddChoice(string value, Action action, bool available = true, Component nativeSource = null)
         {
             RectTransform row = Rect("Response", optionRows); Image image = row.gameObject.AddComponent<Image>(); image.color = new Color(1, 1, 1, .015f);
             image.color = Color.clear;
@@ -646,7 +648,7 @@ namespace Deadfire.DialogOverhaul
             NativeText label = Label("Response text", row, value, 22); Stretch(label.rectTransform); label.rectTransform.offsetMin = new Vector2(16, 0); label.Hanging = true; label.text = label.text;
             label.color = Color.white;
             label.GetComponent<InlineTextVisuals>().UseLinkColors = available;
-            ChoiceHover hover = row.gameObject.AddComponent<ChoiceHover>(); hover.Label = label; hover.enabled = available;
+            ChoiceHover hover = row.gameObject.AddComponent<ChoiceHover>(); hover.Label = label; hover.NativeSource = nativeSource; hover.enabled = available; choiceHighlights.Add(hover);
             int index = actions.Count; actions.Add(action); buttons.Add(button); choicesAvailable.Add(available);
             button.onClick.AddListener(delegate { Queue(index); });
         }
@@ -880,10 +882,44 @@ namespace Deadfire.DialogOverhaul
                 AnimateTranscript();
                 RevealOptions();
                 for (int i = 0; i < buttons.Count; i++) if (buttons[i] != null) buttons[i].interactable = choicesAvailable[i] && !busy && Ready();
+                SyncControllerChoice();
                 HideNative();
                 if (!frameLogged) { frameLogged = true; Debug.Log("[DeadfireDialog] Overlay ready: column=" + column.rect.width + "x" + column.rect.height + "; choices=" + buttons.Count); }
             }
             catch (Exception ex) { Debug.LogError("[DeadfireDialog] Update: " + ex); FailOpen(); }
+        }
+
+        private void SyncControllerChoice()
+        {
+            bool gamepad = NativeChoiceNavigation.UsingGamepad;
+            Component selected = gamepad ? NativeChoiceNavigation.Selected : null;
+            int focused = -1;
+            for (int i = 0; i < choiceHighlights.Count; i++)
+            {
+                ChoiceHover hover = choiceHighlights[i];
+                if (hover == null) continue;
+                Component source = hover.NativeSource;
+                bool match = selected != null && source != null && source.gameObject.activeInHierarchy &&
+                    selected.transform.IsChildOf(source.transform);
+                hover.SetControllerFocus(match, gamepad);
+                if (match && buttons[i] != null && buttons[i].interactable) focused = i;
+            }
+            // Wait until the reveal is complete before moving the viewport.
+            if (optionsPendingReveal || optionsRevealing || revealing || rollDirection != 0) return;
+            if (focused == controllerChoice) return;
+            controllerChoice = focused;
+            if (focused < 0) return;
+            RectTransform row = (RectTransform)buttons[focused].transform;
+            Vector3[] corners = new Vector3[4]; row.GetWorldCorners(corners);
+            float top = scroll.viewport.InverseTransformPoint(corners[1]).y;
+            float bottom = scroll.viewport.InverseTransformPoint(corners[0]).y;
+            float shift = bottom < scroll.viewport.rect.yMin ? scroll.viewport.rect.yMin - bottom : 0;
+            if (top + shift > scroll.viewport.rect.yMax) shift = scroll.viewport.rect.yMax - top;
+            if (Mathf.Abs(shift) > .01f)
+            {
+                content.anchoredPosition += new Vector2(0, shift);
+                scroll.velocity = Vector2.zero; follow = false;
+            }
         }
 
         private static object NativeConversation()
@@ -957,26 +993,4 @@ namespace Deadfire.DialogOverhaul
         private void OnDestroy() { if (!quitting) Restore(); }
     }
 
-    public sealed class ChoiceHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
-    {
-        public NativeText Label;
-        private Color original;
-        private string originalText;
-        private bool hovering;
-        public void OnPointerEnter(PointerEventData data)
-        {
-            if (Label == null || hovering) return;
-            Button button = GetComponent<Button>();
-            if (button != null && !button.interactable) return;
-            original = Label.color; originalText = Label.text; hovering = true;
-            Label.text = Formatting.Hover(originalText); Label.color = Color.white;
-        }
-        public void OnPointerExit(PointerEventData data)
-        {
-            if (Label != null && hovering) { Label.text = originalText; Label.color = original; }
-            hovering = false;
-        }
-    }
 }
-
-

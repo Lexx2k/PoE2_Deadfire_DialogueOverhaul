@@ -35,6 +35,15 @@ namespace Deadfire.DialogOverhaul
 
         public static string Plain(string text) { return Regex.Replace(Clean(text), "<[^>]+>", "").Trim(); }
 
+        public static string OptionText(string text, int index)
+        {
+            // The native controller marks focus by swapping only the leading
+            // hyphen/en dash. Keep that transient marker out of layout keys.
+            if (text != null && text.Length >= 2 && (text[0] == '-' || text[0] == '\u2013') && text[1] == ' ')
+                return (index + 1).ToString() + ": " + text.Substring(2);
+            return text ?? String.Empty;
+        }
+
         public static string Hover(string text)
         {
             // An embedded read-state colour overrides a Graphic's tint. Replace
