@@ -22,5 +22,8 @@ foreach ($folder in @('PillarsOfEternityII_Data', 'Backup')) {
 & dotnet run --project (Join-Path $PSScriptRoot 'tests\Tests.csproj') --configuration Release
 if ($LASTEXITCODE -ne 0) { throw 'Dialogue formatting, layout or camera tests failed.' }
 
+& dotnet run --project (Join-Path $PSScriptRoot 'tests\pointer\PointerTests.csproj') --configuration Release
+if ($LASTEXITCODE -ne 0) { throw 'Controller inspection cursor tests failed.' }
+
 & (Join-Path $PSScriptRoot 'verification\Verify.ps1') -Original $original -Patched $patched `
     -ManagedDirectory (Join-Path $GameRoot 'PillarsOfEternityII_Data\Managed')

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><AssemblyName>Assembly-CSharp</AssemblyName></PropertyGroup>
+  <ItemGroup><Compile Include="../../src/DialoguePointer.cs" Link="DialoguePointer.cs" /><Compile Include="../../src/NativeChoiceNavigation.cs" Link="NativeChoiceNavigation.cs" /></ItemGroup>
+</Project>

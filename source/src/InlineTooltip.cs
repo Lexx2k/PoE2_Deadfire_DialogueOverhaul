@@ -19,6 +19,8 @@ namespace Deadfire.DialogOverhaul
         }
         public static void Show(InlineTextVisuals caller, string url)
         {
+            Vector3 screenPoint;
+            if (!DialoguePointer.TryPosition(out screenPoint)) { Hide(caller); return; }
             if (owner == caller && activeUrl == url && panel != null && panel.gameObject.activeSelf) return;
             string title;
             string content = NativeInlineAssets.Tooltip(url, out title);
@@ -102,7 +104,7 @@ namespace Deadfire.DialogOverhaul
             float height = Mathf.Max(bodyTop + bodyHeight + 14, icon == null ? 0 : 98);
             panel.sizeDelta = new Vector2(width, height); panel.pivot = new Vector2(0, 1);
             RectTransform root = (RectTransform)canvas.transform; panel.anchorMin = panel.anchorMax = root.pivot;
-            Vector2 point; RectTransformUtility.ScreenPointToLocalPointInRectangle(root, Input.mousePosition, null, out point);
+            Vector2 point; RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screenPoint, null, out point);
             float cursorY = point.y;
             point += new Vector2(18, height + 12);
             if (point.y > root.rect.yMax - 12) point.y = cursorY - 12;

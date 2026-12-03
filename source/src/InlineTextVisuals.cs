@@ -137,14 +137,14 @@ namespace Deadfire.DialogOverhaul
                     return;
                 }
             if (!Tooltips || text == null || hits.Count == 0) return;
-            Vector2 point; string current = null;
-            bool visible = RectTransformUtility.ScreenPointToLocalPointInRectangle(text.rectTransform, Input.mousePosition, null, out point);
+            Vector2 point = Vector2.zero; Vector3 screenPoint; string current = null;
+            bool visible = DialoguePointer.TryPosition(out screenPoint) && RectTransformUtility.ScreenPointToLocalPointInRectangle(text.rectTransform, screenPoint, null, out point);
             Rect textBounds = text.rectTransform.rect;
             visible = visible && point.x >= textBounds.xMin - HangingIndent.Amount && point.x <= textBounds.xMax && point.y >= textBounds.yMin && point.y <= textBounds.yMax;
             if (visible)
-                foreach (Mask mask in GetComponentsInParent<Mask>()) if (mask.enabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, Input.mousePosition, null)) { visible = false; break; }
+                foreach (Mask mask in GetComponentsInParent<Mask>()) if (mask.enabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, screenPoint, null)) { visible = false; break; }
             if (visible)
-                foreach (RectMask2D mask in GetComponentsInParent<RectMask2D>()) if (mask.enabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, Input.mousePosition, null)) { visible = false; break; }
+                foreach (RectMask2D mask in GetComponentsInParent<RectMask2D>()) if (mask.enabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, screenPoint, null)) { visible = false; break; }
             if (visible) foreach (Hit hit in hits) if (hit.Bounds.Contains(point)) { current = hit.Url; break; }
             if (current != hovered)
             {
