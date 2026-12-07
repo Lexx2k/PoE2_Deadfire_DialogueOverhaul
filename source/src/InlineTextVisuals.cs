@@ -140,7 +140,7 @@ namespace Deadfire.DialogOverhaul
             Vector2 point = Vector2.zero; Vector3 screenPoint; string current = null;
             bool visible = DialoguePointer.TryPosition(out screenPoint) && RectTransformUtility.ScreenPointToLocalPointInRectangle(text.rectTransform, screenPoint, null, out point);
             Rect textBounds = text.rectTransform.rect;
-            visible = visible && point.x >= textBounds.xMin - HangingIndent.Amount && point.x <= textBounds.xMax && point.y >= textBounds.yMin && point.y <= textBounds.yMax;
+            visible = visible && point.x >= textBounds.xMin - HangingIndent.AlignedAmount(text) && point.x <= textBounds.xMax && point.y >= textBounds.yMin && point.y <= textBounds.yMax;
             if (visible)
                 foreach (Mask mask in GetComponentsInParent<Mask>()) if (mask.enabled && !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)mask.transform, screenPoint, null)) { visible = false; break; }
             if (visible)

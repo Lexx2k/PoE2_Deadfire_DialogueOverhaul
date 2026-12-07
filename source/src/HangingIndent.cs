@@ -9,6 +9,11 @@ namespace Deadfire.DialogOverhaul
     public sealed class HangingIndent : MonoBehaviour, IMeshModifier
     {
         public const float Amount = 16f;
+        public static float AlignedAmount(Text target)
+        {
+            Canvas canvas = target == null ? null : target.canvas;
+            return canvas != null && canvas.pixelPerfect ? TextPixelGrid.AlignDistance(Amount, canvas.scaleFactor) : Amount;
+        }
         private Text text;
         private readonly List<UIVertex> vertices = new List<UIVertex>();
 
@@ -35,6 +40,7 @@ namespace Deadfire.DialogOverhaul
             if (text.cachedTextGenerator.lines.Count > 0)
                 lineHeight = text.cachedTextGenerator.lines[0].height / Mathf.Max(0.01f, text.pixelsPerUnit);
             float firstLineThreshold = highestCenter - lineHeight * 0.65f;
+            float amount = AlignedAmount(text);
             for (int i = 0; i + 5 < vertices.Count; i += 6)
             {
                 float min = float.PositiveInfinity, max = float.NegativeInfinity;
@@ -43,7 +49,9 @@ namespace Deadfire.DialogOverhaul
                 for (int j = 0; j < 6; j++)
                 {
                     UIVertex vertex = vertices[i + j];
-                    vertex.position.x -= Amount;
+                    // This effect runs after Text's pixel alignment. Keep its
+                    // outdent on that same grid instead of undoing the snap.
+                    vertex.position.x -= amount;
                     vertices[i + j] = vertex;
                 }
             }

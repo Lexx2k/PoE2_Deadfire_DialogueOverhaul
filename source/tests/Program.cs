@@ -99,6 +99,19 @@ Console.WriteLine("6 dialogue camera framing checks passed.");
 
 ChoiceHoverTests.Run();
 
+foreach (int height in new[] { 480, 600, 720, 768, 800, 900, 1080, 1440, 2160 })
+{
+    float scale = height / 1080f;
+    float aligned = TextPixelGrid.AlignDistance(16, scale);
+    Check(Math.Abs(aligned * scale - Math.Round(aligned * scale)) < .0001 && Math.Abs((aligned - 16) * scale) <= .5001,
+        "Hanging indent stays on screen pixels with at most half a pixel of layout adjustment at height " + height);
+}
+Check(TextPixelGrid.AlignDistance(16, 1) == 16 && TextPixelGrid.AlignDistance(16, 2) == 16,
+    "Native 1080p and integer-scaled 4K indentation remain unchanged");
+Check(TextPixelGrid.AlignDistance(16, 0) == 16 && TextPixelGrid.AlignDistance(16, float.NaN) == 16 && TextPixelGrid.AlignDistance(16, float.PositiveInfinity) == 16,
+    "Invalid or not-yet-initialized canvas scales preserve finite layout values");
+Console.WriteLine("11 text pixel-alignment checks passed.");
+
 class Actor { }
 class PartyBase { protected string Inherited(Actor actor) { return "base"; } }
 class PartyOverloads : PartyBase

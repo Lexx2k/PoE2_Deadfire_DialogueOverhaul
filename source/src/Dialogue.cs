@@ -386,6 +386,9 @@ namespace Deadfire.DialogOverhaul
             var root = new GameObject("Dialogue Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             root.transform.SetParent(transform, false); canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 200;
+            // Fractional canvas scales (e.g. 800 / 1080) otherwise place small
+            // dynamic-font glyphs between physical pixels.
+            canvas.pixelPerfect = true;
             root.AddComponent<DialogueCursorLayer>();
             CanvasScaler scaler = root.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080); scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; scaler.matchWidthOrHeight = 1;
